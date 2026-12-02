@@ -13,7 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 20}
-      - run: ONCE=1 NO_BINANCE=1 node collector.js
+      - run: ls -la && find . -iname 'collector*' -not -path './.git/*'
+      - run: ONCE=1 NO_BINANCE=1 OUT="$PWD/data" node "$(find . -iname 'collector*.js' -not -path './.git/*' | head -1)"
       - run: |
           git config user.name collector && git config user.email c@local
           git add data && (git diff --cached --quiet || git commit -m "data $(date -u +%F_%H:%M)") && git pull --rebase -q && git push
