@@ -20,9 +20,10 @@ async function bybit(c){const s=c+'USDT',o={};
   if(tk.status==='fulfilled'){const x=tk.value.result.list[0];o.px=num(x.markPrice);o.fund=num(x.fundingRate);o.oi=num(x.openInterestValue)}
   if(bk.status==='fulfilled'){o.book=depth(usd(bk.value.result.b,1),usd(bk.value.result.a,1))}
   if(lsr.status==='fulfilled'&&lsr.value.result.list[0]){const x=lsr.value.result.list[0];o.longPct=num(x.buyRatio)}
+  if(!Object.keys(o).length){const r=[tk,bk,lsr].find(x=>x.status==='rejected');throw r?r.reason:new Error('empty')}
   return o}
 async function okx(c){const id=c+'-USDT-SWAP',o={},ct=CT[c]||1;
-  const [bk,oi,fr,ls,lq]=await Promise.allSettled([J(U.ok+'/api/v5/market/books?instId='+id+'&sz=400'),J(U.ok+'/api/v5/public/open-interest?instType=SWAP&instId='+id),J(U.ok+'/api/v5/public/funding-rate?instId='+id),J(U.ok+'/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy='+c+'&period=5m'),J(U.ok+'/api/v5/public/liquidation-orders?instType=SWAP&state=filled&uly='+c+'-USDT')]);
+  const [bk,oi,fr,ls,lq]=await Promise.allSettled([J(U.ok+'/api/v5/market/books-full?instId='+id+'&sz=5000').catch(()=>J(U.ok+'/api/v5/market/books?instId='+id+'&sz=400')),J(U.ok+'/api/v5/public/open-interest?instType=SWAP&instId='+id),J(U.ok+'/api/v5/public/funding-rate?instId='+id),J(U.ok+'/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy='+c+'&period=5m'),J(U.ok+'/api/v5/public/liquidation-orders?instType=SWAP&state=filled&uly='+c+'-USDT')]);
   if(bk.status==='fulfilled'){const d=bk.value.data[0];o.book=depth(usd(d.bids,ct),usd(d.asks,ct))}
   if(oi.status==='fulfilled')o.oi=num(oi.value.data[0].oiUsd);
   if(fr.status==='fulfilled')o.fund=num(fr.value.data[0].fundingRate);
@@ -32,7 +33,8 @@ async function okx(c){const id=c+'-USDT-SWAP',o={},ct=CT[c]||1;
   return o}
 let HLC=null,HLt=0;
 async function hl(c){const o={};const post=b=>J(U.hl+'/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
-  const [bk,ctx]=await Promise.allSettled([post({type:'l2Book',coin:c}),Date.now()-HLt>20000||!HLC?post({type:'metaAndAssetCtxs'}):Promise.resolve(HLC)]);
+  const [bk,ctx,bw]=await Promise.allSettled([post({type:'l2Book',coin:c}),Date.now()-HLt>20000||!HLC?post({type:'metaAndAssetCtxs'}):Promise.resolve(HLC),post({type:'l2Book',coin:c,nSigFigs:3})]);
+  if(bw.status==='fulfilled'&&bw.value.levels){const l=bw.value.levels;o.bookW=depth(l[0].map(x=>[+x.px,+x.px*+x.sz]),l[1].map(x=>[+x.px,+x.px*+x.sz]))}
   if(bk.status==='fulfilled'){const l=bk.value.levels;o.book=depth(l[0].map(x=>[+x.px,+x.px*+x.sz]),l[1].map(x=>[+x.px,+x.px*+x.sz]))}
   if(ctx.status==='fulfilled'){if(ctx.value!==HLC){HLC=ctx.value;HLt=Date.now()}const i=HLC[0].universe.findIndex(u=>u.name===c);if(i>=0){const x=HLC[1][i];o.px=num(x.markPx);o.fund=num(x.funding);o.oi=Math.round(+x.openInterest*+x.markPx);o.prem=num(x.premium)}}
   return o}
